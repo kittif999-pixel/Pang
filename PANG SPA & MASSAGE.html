@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PANG SPA &amp; MASSAGE</title>
+<meta name="claude:search" content="เว็บร้านนวดและสปาแบบ Demo สำหรับดูบริการ จองคิวโดยไม่ให้เวลาซ้ำ และจัดการคิวกับราคาในหลังร้าน ใช้โทนดำ ทอง ครีม">
+<link href="https://fonts.googleapis.com/css2?family=Trirong:wght@500;700&family=Anuphan:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;--bg:#f5eedf;--card:#fffaf0;--ink:#241a12;--line:#d8c7a6;--gold:#c9a24b;--dark:#14100c;--cream:#f5eedf}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1b140f;--card:#261d15;--ink:#f1e7d3;--line:#4a3a29}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1b140f;--card:#261d15;--ink:#f1e7d3;--line:#4a3a29}
+*{box-sizing:inherit;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.7 Anuphan,sans-serif}
+h1,h2,h3{font-family:Trirong,serif;line-height:1.4}
+h2{margin:32px 0 12px}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;background:var(--dark);display:flex;gap:4px;padding:10px;overflow-x:auto;justify-content:center}
+button,.btn,input,select{font:inherit;border-radius:8px;border:1px solid var(--line);padding:8px 14px}
+input,select{background:var(--card);color:var(--ink);width:100%}
+button,.btn{cursor:pointer;background:var(--gold);border-color:var(--gold);color:#14100c;font-weight:600;text-decoration:none;white-space:nowrap;transition:filter .2s}
+button:hover,.btn:hover{filter:brightness(1.12)}
+.ghost,nav button{background:none;color:inherit}
+nav button{color:var(--cream);border-color:transparent}
+nav button[aria-current]{border-color:var(--gold);color:var(--gold)}
+.hero{background:radial-gradient(ellipse at 50% 120%,#6b4a26,var(--dark) 70%);color:var(--cream);text-align:center;padding:72px 20px}
+.hero h1{font-size:clamp(2rem,8vw,4rem);color:var(--gold)}
+.hero p{margin:8px 0 20px}
+main,footer{max-width:900px;margin:auto;padding:8px 18px 40px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+label{display:block;font-weight:600}
+#msg{min-height:1.7em;font-weight:600;margin-top:8px}
+.note{font-size:.85rem;border:1px dashed var(--gold);border-radius:8px;padding:8px 12px;margin-top:16px}
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<div id="app"></div>
+<script>
+const KEY='pangspa',STAFF=['คุณแป้ง','คุณนิด','คุณต้อม'],PAGES={home:'หน้าร้าน',book:'จองคิว',mine:'คิวของฉัน',admin:'หลังร้าน (Demo)'};
+let S={seq:1,bookings:[],services:['นวดแผนไทย|300','นวดน้ำมัน|500','นวดอโรม่า|600','นวดเท้า|300','นวดศีรษะและบ่าไหล่|350','นวดประคบสมุนไพร|450','นวดคอ บ่า ไหล่|300','แพ็กเกจสปา|1200'].map((x,i)=>{const[n,p]=x.split('|');return{id:i+1,n,p:+p,on:true}})};
+let page='home',edit=null,armed=null,q='',saved=true;
+const load=()=>{try{const d=localStorage.getItem(KEY);if(d)S=JSON.parse(d)}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));saved=true}catch(e){saved=false}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const today=()=>new Date().toLocaleDateString('sv');
+const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const baht=n=>n.toLocaleString()+' บาท';
+const say=t=>{$('msg').textContent=saved?t:t+' (เบราว์เซอร์บันทึกไม่ได้ ข้อมูลจะหายเมื่อปิดหน้า)'};
+const list=()=>S.services.filter(s=>s.on&&s.n.includes(q)).map(s=>`<div class="card"><h3>${esc(s.n)}</h3><div class="row"><span>${baht(s.p)} / ชม.</span><button data-a="pick" data-id="${s.id}">จอง</button></div></div>`).join('')||'<p>ไม่พบบริการ</p>';
+function line(b,admin){
+const btn=(a,t)=>`<button data-a="${a}" data-id="${b.id}">${t}</button>`;
+const open=b.st==='จองแล้ว'||b.st==='กำลังบริการ';
+return `<div class="card"><h3>#${b.id} ${esc(b.sv)}</h3><p>${b.date} เวลา ${hm(b.start)}–${hm(b.end)} กับ${b.staff}<br>${esc(b.name)} ${esc(b.tel)}<br>${baht(b.total)} · ${b.pay} · ${b.paid?'ชำระแล้ว':'ยังไม่ชำระ'} · <b>${b.st}</b></p><div class="row">${admin&&b.st==='จองแล้ว'?btn('start','เริ่มบริการ'):''}${admin&&b.st==='กำลังบริการ'?btn('done','เสร็จแล้ว'):''}${admin&&!b.paid&&b.st!=='ยกเลิก'?btn('paid','รับเงินแล้ว'):''}${b.st==='จองแล้ว'&&!admin?btn('move','เลื่อนนัด'):''}${open?btn('cancel','ยกเลิกคิว'):''}</div></div>`}
+function view(){
+if(page==='home')return `<header class="hero"><h1>PANG SPA<br>&amp; MASSAGE</h1><p>พักกาย คลายใจ ด้วยศาสตร์นวดไทยและสปา<br>เปิดทุกวัน 10:00–20:00 น.</p><button data-a="go" data-id="book">จองบริการ</button></header><main>
+<h2>บริการของเรา</h2><input id="q" placeholder="ค้นหาบริการ" aria-label="ค้นหาบริการ" value="${esc(q)}"><div class="grid" id="list" style="margin-top:12px">${list()}</div>
+<h2>มาตรฐานของร้าน</h2><p>เปลี่ยนผ้าใหม่ทุกคิว ทำความสะอาดอุปกรณ์หลังใช้ และสอบถามอาการก่อนนวดทุกครั้ง</p>
+<h2>ติดต่อเรา</h2><p>ที่อยู่: (ใส่ที่อยู่ร้าน)</p><p class="row" style="justify-content:start"><a class="btn" href="tel:0800000000">โทร 080-000-0000</a><span>LINE ID: @yourlineid</span></p></main>`;
+if(page==='book'){const b=S.bookings.find(x=>x.id===edit)||{};const o=(v,t,sel)=>`<option value="${v}"${v==sel?' selected':''}>${t}</option>`;
+return `<main><h2>${edit?'เลื่อนนัด #'+edit:'จองคิว'}</h2><div class="card grid">
+<label>บริการ<select id="sv">${S.services.filter(s=>s.on).map(s=>o(s.id,esc(s.n),b.sid||S.pick)).join('')}</select></label>
+<label>วันที่<input id="date" type="date" min="${today()}" value="${b.date||today()}"></label>
+<label>พนักงานนวด<select id="staff">${STAFF.map(s=>o(s,s,b.staff)).join('')}</select></label>
+<label>จำนวนชั่วโมง<select id="hr">${[1,1.5,2].map(h=>o(h,h+' ชม.',b.hr)).join('')}</select></label>
+<label>เวลาว่าง<select id="time"></select></label>
+<label>ชื่อผู้จอง<input id="name" value="${esc(b.name||'')}"></label>
+<label>เบอร์โทร<input id="tel" type="tel" value="${esc(b.tel||'')}"></label>
+<label>ชำระโดย<select id="pay">${['เงินสด','โอนธนาคาร','PromptPay'].map(p=>o(p,p,b.pay)).join('')}</select></label></div>
+<div class="row" style="margin-top:12px"><h3 id="total"></h3><button data-a="confirm">ยืนยันการจอง</button></div><p id="msg" role="status"></p></main>`}
+if(page==='mine')return `<main><h2>คิวของฉัน</h2><p id="msg" role="status"></p><div class="grid">${S.bookings.map(b=>line(b)).join('')||'<p>ยังไม่มีคิว กด “จองคิว” เพื่อเริ่มจอง</p>'}</div></main>`;
+const live=S.bookings.filter(b=>b.st!=='ยกเลิก'),sum=a=>a.filter(b=>b.paid).reduce((t,b)=>t+b.total,0),n=s=>S.bookings.filter(b=>b.st===s).length;
+const top=k=>{const c={};live.forEach(b=>c[b[k]]=(c[b[k]]||0)+1);return esc(Object.keys(c).sort((a,b)=>c[b]-c[a])[0]||'-')};
+const stats=[['ยอดรับวันนี้ (ตามวันนัด)',baht(sum(live.filter(b=>b.date===today())))],['ยอดรับเดือนนี้',baht(sum(live.filter(b=>b.date.startsWith(today().slice(0,7)))))],['ยอดรับรวม',baht(sum(S.bookings))],['รอบริการ / กำลังบริการ',n('จองแล้ว')+' / '+n('กำลังบริการ')],['เสร็จแล้ว / ยกเลิก',n('เสร็จแล้ว')+' / '+n('ยกเลิก')],['บริการขายดี',top('sv')],['พนักงานยอดนิยม',top('staff')]];
+return `<main><p class="note">Demo: ยังไม่มีระบบล็อกอิน ใครเปิดหน้านี้ก็เข้าหลังร้านได้</p><h2>ภาพรวม</h2><div class="grid">${stats.map(([a,v])=>`<div class="card">${a}<h3>${v}</h3></div>`).join('')}</div><p id="msg" role="status"></p>
+<h2>รายการจอง</h2><div class="grid">${S.bookings.map(b=>line(b,1)).join('')||'<p>ยังไม่มีรายการจอง</p>'}</div>
+<h2>บริการและราคา</h2>${S.services.map(s=>`<div class="row card"><span>${esc(s.n)}${s.on?'':' (ปิดจอง)'}</span><span class="row"><input type="number" min="0" style="width:100px" value="${s.p}" data-price="${s.id}" aria-label="ราคา"><button data-a="toggle" data-id="${s.id}">${s.on?'ปิดจอง':'เปิดจอง'}</button><button class="ghost" data-a="del" data-id="${s.id}">${armed===s.id?'กดอีกครั้งเพื่อลบ':'ลบ'}</button></span></div>`).join('')}
+<div class="card row" style="margin-top:12px"><input id="newn" placeholder="ชื่อบริการใหม่"><input id="newp" type="number" min="1" placeholder="ราคาต่อชั่วโมง"><button data-a="add">เพิ่มบริการ</button></div>${extra()}</main>`}
+let from=today().slice(0,8)+'01',to=today();
+function extra(){
+const ex=S.ex||[],stock=S.stock||[],inR=d=>d>=from&&d<=to;
+const paid=S.bookings.filter(b=>b.paid&&b.st!=='ยกเลิก'&&inR(b.date)),cost=ex.filter(x=>inR(x.date));
+const inc=paid.reduce((t,b)=>t+b.total,0),out=cost.reduce((t,x)=>t+x.v,0);
+const com=STAFF.map(s=>{const a=paid.filter(b=>b.staff===s&&b.st==='เสร็จแล้ว'),v=a.reduce((t,b)=>t+b.total,0);return `<div class="card"><h3>${s}</h3>${a.length} คิว · ${baht(v)}<br>ค่าคอม 40%: ${baht(Math.round(v*.4))}</div>`}).join('');
+const days={};paid.forEach(b=>days[b.date]=(days[b.date]||0)+b.total);
+const max=Math.max(1,...Object.values(days));
+const chart=Object.keys(days).sort().map(d=>`<div>${d} · ${baht(days[d])}<div style="height:10px;border-radius:5px;background:var(--gold);width:${days[d]/max*100}%"></div></div>`).join('')||'ยังไม่มีรายรับในช่วงนี้';
+const cus={};S.bookings.forEach(b=>{const c=cus[b.tel]||(cus[b.tel]={name:b.name,n:0});if(b.st!=='ยกเลิก')c.n++});
+return `<h2>รายงานตามช่วงเวลา</h2><div class="row"><label>ตั้งแต่<input type="date" data-range="from" value="${from}"></label><label>ถึง<input type="date" data-range="to" value="${to}"></label></div>
+<div class="card"><p>รายรับ ${baht(inc)} · รายจ่าย ${baht(out)}</p><h3>กำไร/ขาดทุน (ก่อนหักค่าคอม) ${baht(inc-out)}</h3>${chart}</div>
+<h2>พนักงานและค่าคอม</h2><div class="grid">${com}</div>
+<h2>ลูกค้า</h2><div class="card">${Object.entries(cus).map(([t,c])=>`<p>${esc(c.name)} · ${esc(t)} · ${c.n} คิว</p>`).join('')||'ยังไม่มีลูกค้า'}</div>
+<h2>ค่าใช้จ่าย</h2><div class="card row"><input id="exn" placeholder="รายการ"><input id="exv" type="number" min="1" placeholder="จำนวนเงิน"><button data-a="addex">บันทึกรายจ่าย</button></div>${cost.map(x=>`<div class="row card"><span>${x.date} ${esc(x.n)} · ${baht(x.v)}</span><button class="ghost" data-a="delex" data-id="${x.id}">ลบ</button></div>`).join('')}
+<h2>สต็อกน้ำมันและอุปกรณ์</h2><div class="card row"><input id="stn" placeholder="ชื่อของ"><input id="stv" type="number" min="0" placeholder="จำนวน"><button data-a="addst">เพิ่มของ</button></div>${stock.map(x=>`<div class="row card"><span>${esc(x.n)} · เหลือ ${x.v}${x.v<=3?' (ใกล้หมด)':''}</span><span class="row"><button data-a="minus" data-id="${x.id}" aria-label="ลดจำนวน">−</button><button data-a="plus" data-id="${x.id}" aria-label="เพิ่มจำนวน">+</button></span></div>`).join('')}`}
+function slots(){
+const t=$('time');if(!t)return;
+const d=$('date').value,len=$('hr').value*60,now=new Date(),min=now.getHours()*60+now.getMinutes(),old=t.value||(S.bookings.find(b=>b.id===edit)||{}).start;
+let h='';
+for(let s=600;s+len<=1200;s+=30){
+if(d<today()||(d===today()&&s<=min))continue;
+if(S.bookings.some(b=>b.id!==edit&&b.st!=='ยกเลิก'&&b.date===d&&b.staff===$('staff').value&&s<b.end&&s+len>b.start))continue;
+h+=`<option value="${s}"${s==old?' selected':''}>${hm(s)}</option>`}
+t.innerHTML=h||'<option value="">ไม่มีเวลาว่าง</option>';
+const sv=S.services.find(x=>x.id==$('sv').value);
+$('total').textContent='ราคาสุทธิ '+baht(sv?Math.round(sv.p*$('hr').value):0)}
+function render(){
+$('nav').innerHTML=Object.entries(PAGES).map(([k,v])=>`<button data-a="go" data-id="${k}"${k===page?' aria-current="page"':''}>${v}</button>`).join('');
+$('app').innerHTML=view()+'<footer><p class="note">Demo: ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น ร้านจะไม่ได้รับการจอง และยังไม่มีการรับเงินจริง</p></footer>';
+slots()}
+document.onclick=e=>{
+const el=e.target.closest('[data-a]');if(!el)return;
+const a=el.dataset.a,id=el.dataset.id;load();
+const b=S.bookings.find(x=>x.id==id),s=S.services.find(x=>x.id==id);
+let msg='บันทึกแล้ว';
+if(a==='go'){page=id;edit=null;render();scrollTo(0,0);return}
+if(a==='pick'){S.pick=+id;page='book';edit=null;render();scrollTo(0,0);return}
+if(a==='move'){edit=+id;page='book';render();return}
+if(a==='confirm'){
+const want=$('time').value;slots();
+const sv=S.services.find(x=>x.id==$('sv').value&&x.on),name=$('name').value.trim(),tel=$('tel').value.trim(),hr=+$('hr').value;
+if(!want||$('time').value!==want)return say('เวลานี้ไม่ว่างแล้ว กรุณาเลือกเวลาใหม่');
+if(!sv||!name||!/^0[\d-]{8,11}$/.test(tel))return say('กรุณาเลือกบริการ กรอกชื่อ และเบอร์โทรให้ถูกต้อง');
+const prev=S.bookings.find(x=>x.id===edit);
+const nb={id:edit||S.seq++,sid:sv.id,sv:sv.n,date:$('date').value,start:+want,end:+want+hr*60,hr,staff:$('staff').value,name,tel,pay:$('pay').value,total:Math.round(sv.p*hr),paid:prev?prev.paid:false,st:'จองแล้ว'};
+if(prev)Object.assign(prev,nb);else S.bookings.push(nb);
+edit=null;page='mine';msg='จองคิวเรียบร้อย'}
+if(a==='start')b.st='กำลังบริการ';
+if(a==='done')b.st='เสร็จแล้ว';
+if(a==='cancel')b.st='ยกเลิก';
+if(a==='paid')b.paid=true;
+if(a==='toggle')s.on=!s.on;
+if(a==='del'){if(armed!==+id){armed=+id;render();return}S.services=S.services.filter(x=>x!==s);armed=null}
+if(a==='add'){const n=$('newn').value.trim(),p=+$('newp').value;if(!n||!(p>0))return say('กรอกชื่อและราคาให้ครบ');S.services.push({id:Date.now(),n,p,on:true})}
+if(a==='addex'){const n=$('exn').value.trim(),v=+$('exv').value;if(!n||!(v>0))return say('กรอกรายการและจำนวนเงินให้ครบ');(S.ex||(S.ex=[])).push({id:Date.now(),date:today(),n,v})}
+if(a==='delex')S.ex=S.ex.filter(x=>x.id!=id);
+if(a==='addst'){const n=$('stn').value.trim(),v=+$('stv').value;if(!n||!(v>=0))return say('กรอกชื่อและจำนวนให้ครบ');(S.stock||(S.stock=[])).push({id:Date.now(),n,v})}
+if(a==='plus'||a==='minus'){const x=S.stock.find(x=>x.id==id);x.v=Math.max(0,x.v+(a==='plus'?1:-1))}
+save();render();if($('msg'))say(msg)};
+document.oninput=e=>{if(e.target.id==='q'){q=e.target.value;$('list').innerHTML=list()}};
+document.onchange=e=>{const r=e.target.dataset.range;if(r){if(r==='from')from=e.target.value;else to=e.target.value;render();return}const p=e.target.dataset.price;if(p){load();S.services.find(x=>x.id==p).p=Math.max(0,+e.target.value||0);save();say('บันทึกราคาแล้ว')}else if(page==='book')slots()};
+load();render();
+</script>
+</body>
+</html>
